@@ -11765,7 +11765,7 @@ function oO({ children: e }) {
     t ? /* @__PURE__ */ o(Dw, { state: t, onClose: r }) : null
   ] });
 }
-const Iw = "_root_1qc6j_1", zw = "_list_1qc6j_9", Lw = "_item_1qc6j_14", Pw = "_trigger_1qc6j_18", Rw = "_disabled_1qc6j_48", jw = "_expanded_1qc6j_55", Bw = "_selected_1qc6j_37", Fw = "_icon_1qc6j_69", Hw = "_text_1qc6j_85", Uw = "_caret_1qc6j_92", qw = "_open_1qc6j_99", Ww = "_submenu_1qc6j_103", Kw = "_iconOnly_1qc6j_185", Gw = "_stacked_1qc6j_214", jt = {
+const Iw = "_root_q7ddz_1", zw = "_list_q7ddz_9", Lw = "_item_q7ddz_17", Pw = "_trigger_q7ddz_21", Rw = "_disabled_q7ddz_51", jw = "_expanded_q7ddz_58", Bw = "_selected_q7ddz_40", Fw = "_icon_q7ddz_72", Hw = "_text_q7ddz_88", Uw = "_caret_q7ddz_95", qw = "_open_q7ddz_102", Ww = "_submenu_q7ddz_106", Kw = "_iconOnly_q7ddz_190", Gw = "_stacked_q7ddz_219", jt = {
   root: Iw,
   list: zw,
   item: Lw,
@@ -11933,7 +11933,7 @@ function _s({
       children: D
     }
   ), L = d ? r.renderMode === "server" && !h ? null : /* @__PURE__ */ o(
-    "div",
+    "ul",
     {
       id: I,
       role: "menu",
@@ -11952,12 +11952,13 @@ function _s({
     }
   ) : null;
   return /* @__PURE__ */ A(
-    "div",
+    "li",
     {
       className: jt.item,
       style: { "--dx-panelmenu-level": r.level },
       "data-dx-panelmenu-item": "",
       "data-level": r.level,
+      role: "none",
       children: [
         M,
         L
@@ -12061,7 +12062,7 @@ function aO({
         ].filter(Boolean).join(" "),
         onKeyDown: y,
         ...d,
-        children: /* @__PURE__ */ o("div", { className: jt.list, role: "presentation", children: /* @__PURE__ */ o(ko.Provider, { value: S, children: x.map((k, w) => /* @__PURE__ */ o(
+        children: /* @__PURE__ */ o("ul", { className: jt.list, role: "presentation", children: /* @__PURE__ */ o(ko.Provider, { value: S, children: x.map((k, w) => /* @__PURE__ */ o(
           _s,
           {
             itemKey: String(w),
