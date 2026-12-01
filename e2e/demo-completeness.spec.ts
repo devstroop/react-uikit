@@ -54,6 +54,7 @@ test.describe('demo completeness — registries', () => {
     // Directories that legitimately have no slug of their own. Each entry
     // must name an existing directory and carry a reason.
     const NAV_EXEMPT: Record<string, string> = {
+      Chip: 'presentational tag component; covered by Storybook stories',
       DialogService:
         'imperative wrapper over Dialog; exercised through the Dialog demo',
       LiveRegion: 'accessibility helper, no visual surface to demo',
