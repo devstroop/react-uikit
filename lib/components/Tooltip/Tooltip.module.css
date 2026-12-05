@@ -6,6 +6,9 @@
 
 .tooltip {
   position: absolute;
+  /* Cancel native popover UA defaults when promoted to the top layer. */
+  margin: 0;
+  inset: auto;
   z-index: var(--dx-z-tooltip);
   background: var(--dx-text-color);
   color: var(--dx-background-color);

@@ -81,9 +81,14 @@ export function Tooltip({
   const id = useId();
   const timer = useRef<number | null>(null);
   const tipRef = useRef<HTMLSpanElement | null>(null);
+  const triggerRef = useRef<HTMLSpanElement | null>(null);
+  const unmountingRef = useRef(false);
   // Target mode keeps its dismissal closure for the duration effect below.
   const hideFloatingRef = useRef<() => void>(() => {});
   const [open, setOpen] = useState(false);
+  // Resolved placement after viewport-flip handling.
+  const [effectivePlacement, setEffectivePlacement] =
+    useState<TooltipPlacement>(placement);
   // targetSelector mode: the element the floating tooltip is showing for.
   const [activeTarget, setActiveTarget] = useState<Element | null>(null);
 
@@ -108,6 +113,58 @@ export function Tooltip({
   };
 
   useEffect(() => () => clearTimers(), []);
+
+  // Keep the resolved placement in sync with the preferred one.
+  useEffect(() => {
+    setEffectivePlacement(placement);
+  }, [placement]);
+
+  // Wrapper mode: flip placement when the preferred side lacks room.
+  useEffect(() => {
+    if (targetSelector || !open || !triggerRef.current) return;
+    const rect = triggerRef.current.getBoundingClientRect();
+    const spaceTop = rect.top;
+    const spaceBottom = window.innerHeight - rect.bottom;
+    const spaceLeft = rect.left;
+    const spaceRight = window.innerWidth - rect.right;
+    let resolved = placement;
+    if (placement === 'top' && spaceTop < 64 && spaceBottom > spaceTop)
+      resolved = 'bottom';
+    else if (placement === 'bottom' && spaceBottom < 64 && spaceTop > spaceBottom)
+      resolved = 'top';
+    else if (placement === 'left' && spaceLeft < 64 && spaceRight > spaceLeft)
+      resolved = 'right';
+    else if (placement === 'right' && spaceRight < 64 && spaceLeft > spaceRight)
+      resolved = 'left';
+    setEffectivePlacement(resolved);
+  }, [targetSelector, open, placement]);
+
+  // Wrapper mode: progressive enhancement to top layer via native Popover.
+  useLayoutEffect(() => {
+    if (targetSelector || !open) return;
+    unmountingRef.current = false;
+    const tip = tipRef.current;
+    if (!tip || typeof tip.showPopover !== 'function') return;
+    try {
+      tip.showPopover();
+    } catch {
+      /* already open or unsupported */
+    }
+    return () => {
+      unmountingRef.current = true;
+      if (
+        typeof tip.hidePopover === 'function' &&
+        typeof tip.matches === 'function' &&
+        tip.matches(':popover-open')
+      ) {
+        try {
+          tip.hidePopover();
+        } catch {
+          /* already closed or unsupported */
+        }
+      }
+    };
+  }, [targetSelector, open]);
 
   // durationMs counts from the committed open, not from the hover event: the
   // dismiss timer must not be able to outrun the first render, or a slow paint
@@ -225,15 +282,51 @@ export function Tooltip({
   }, [activeTarget, id]);
 
   // Target mode: measure once at show time; scroll hides instead of
-  // tracking (see the delegation effect).
+  // tracking (see the delegation effect). Flip placement when the preferred
+  // side lacks room for the tooltip.
   useLayoutEffect(() => {
     const tip = tipRef.current;
     const element = activeTarget;
     if (!tip || !element) return;
-    Object.assign(
-      tip.style,
-      floatingPosition(element.getBoundingClientRect(), placement)
-    );
+    unmountingRef.current = false;
+    if (typeof tip.showPopover === 'function') {
+      try {
+        tip.showPopover();
+      } catch {
+        /* already open or unsupported */
+      }
+    }
+    const elRect = element.getBoundingClientRect();
+    const tipRect = tip.getBoundingClientRect();
+    const spaceTop = elRect.top;
+    const spaceBottom = window.innerHeight - elRect.bottom;
+    const spaceLeft = elRect.left;
+    const spaceRight = window.innerWidth - elRect.right;
+    let resolved = placement;
+    if (placement === 'top' && spaceTop < tipRect.height + 8 && spaceBottom > spaceTop)
+      resolved = 'bottom';
+    else if (placement === 'bottom' && spaceBottom < tipRect.height + 8 && spaceTop > spaceBottom)
+      resolved = 'top';
+    else if (placement === 'left' && spaceLeft < tipRect.width + 8 && spaceRight > spaceLeft)
+      resolved = 'right';
+    else if (placement === 'right' && spaceRight < tipRect.width + 8 && spaceLeft > spaceRight)
+      resolved = 'left';
+    setEffectivePlacement(resolved);
+    Object.assign(tip.style, floatingPosition(elRect, resolved));
+    return () => {
+      unmountingRef.current = true;
+      if (
+        typeof tip.hidePopover === 'function' &&
+        typeof tip.matches === 'function' &&
+        tip.matches(':popover-open')
+      ) {
+        try {
+          tip.hidePopover();
+        } catch {
+          /* already closed or unsupported */
+        }
+      }
+    };
   }, [activeTarget, placement]);
 
   if (targetSelector) {
@@ -241,11 +334,25 @@ export function Tooltip({
     return (
       <span
         ref={tipRef}
+        popover={
+          typeof HTMLElement !== 'undefined' &&
+          'showPopover' in HTMLElement.prototype
+            ? 'auto'
+            : undefined
+        }
+        onToggle={(event) => {
+          if (
+            (event as { newState?: string }).newState === 'closed' &&
+            !unmountingRef.current
+          ) {
+            hideFloatingRef.current();
+          }
+        }}
         role="tooltip"
         id={id}
         className={[
           styles.tooltip,
-          styles[placement],
+          styles[effectivePlacement],
           styles.floating,
           className,
         ]
@@ -275,6 +382,7 @@ export function Tooltip({
     // keyboard interaction live on the child trigger.
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions
     <span
+      ref={triggerRef}
       className={[styles.trigger, className].filter(Boolean).join(' ')}
       onMouseEnter={show}
       onMouseLeave={hide}
@@ -284,9 +392,24 @@ export function Tooltip({
       {trigger}
       {open && (
         <span
+          ref={tipRef}
+          popover={
+            typeof HTMLElement !== 'undefined' &&
+            'showPopover' in HTMLElement.prototype
+              ? 'auto'
+              : undefined
+          }
+          onToggle={(event) => {
+            if (
+              (event as { newState?: string }).newState === 'closed' &&
+              !unmountingRef.current
+            ) {
+              hide();
+            }
+          }}
           role="tooltip"
           id={id}
-          className={[styles.tooltip, styles[placement]]
+          className={[styles.tooltip, styles[effectivePlacement]]
             .filter(Boolean)
             .join(' ')}
         >
