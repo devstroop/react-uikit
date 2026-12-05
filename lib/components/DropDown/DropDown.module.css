@@ -87,6 +87,8 @@
 
 .menu {
   position: absolute;
+  margin: 0;
+  inset: auto;
   top: calc(100% + 4px);
   left: 0;
   right: 0;
@@ -98,6 +100,11 @@
   padding: var(--dx-space-1);
   max-height: 264px;
   overflow-y: auto;
+}
+
+.menuUp {
+  top: auto;
+  bottom: calc(100% + 4px);
 }
 
 .option {
