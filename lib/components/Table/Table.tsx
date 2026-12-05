@@ -76,7 +76,9 @@ export function Table<T>({
           {rows.map((row) => (
             <tr
               key={rowKey(row)}
-              className={selectedRowKey === rowKey(row) ? styles.selected : undefined}
+              className={
+                selectedRowKey === rowKey(row) ? styles.selected : undefined
+              }
               onClick={onRowClick ? () => onRowClick(row) : undefined}
               style={onRowClick ? { cursor: 'pointer' } : undefined}
             >

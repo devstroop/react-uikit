@@ -28,11 +28,25 @@
   cursor: not-allowed;
 }
 
-.invalid,
+.invalid {
+  border-color: var(--dx-danger-color);
+  box-shadow: 0 0 0 var(--dx-focus-ring-width)
+    color-mix(in srgb, var(--dx-danger-color) 25%, transparent);
+}
+
 .invalid:focus-visible {
   border-color: var(--dx-danger-color);
   box-shadow: 0 0 0 var(--dx-focus-ring-width)
     color-mix(in srgb, var(--dx-danger-color) 25%, transparent);
+}
+
+@supports selector(:user-invalid) {
+  .mask:user-invalid,
+  .mask:user-invalid:focus-visible {
+    border-color: var(--dx-danger-color);
+    box-shadow: 0 0 0 var(--dx-focus-ring-width)
+      color-mix(in srgb, var(--dx-danger-color) 25%, transparent);
+  }
 }
 
 .xs {

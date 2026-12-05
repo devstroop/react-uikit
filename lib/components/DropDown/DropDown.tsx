@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -48,10 +49,13 @@ export function DropDown({
   const listboxId = `${baseId}-listbox`;
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const unmountingRef = useRef(false);
   const [internalValue, setInternalValue] = useState<string | undefined>(
     defaultValue
   );
   const [open, setOpen] = useState(false);
+  const [flipUp, setFlipUp] = useState(false);
   const selectedValue = value ?? internalValue;
 
   const enabledIndexes = options
@@ -74,11 +78,23 @@ export function DropDown({
         ? selectedIndex
         : enabledIndexes[0];
     setActiveIndex(target ?? -1);
+    // Flip the menu above the trigger when there isn't room below.
+    const trigger = triggerRef.current;
+    if (trigger) {
+      const rect = trigger.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      // Prefer the side with more room; only consider flipping when the
+      // preferred (below) side is tight.
+      setFlipUp(spaceBelow < 280 && rect.top > spaceBelow);
+    } else {
+      setFlipUp(false);
+    }
     setOpen(true);
   }, [disabled, selectedIndex, enabledIndexes]);
 
   const closePopup = useCallback(() => {
     setOpen(false);
+    setFlipUp(false);
     triggerRef.current?.focus();
   }, []);
 
@@ -93,10 +109,40 @@ export function DropDown({
     return () => document.removeEventListener('mousedown', onMouseDown);
   }, [open]);
 
+  // Progressive enhancement: promote the menu into the top layer via the
+  // native Popover API when available. Unsupported browsers keep the
+  // existing inline menu + manual-dismiss behaviour.
+  useLayoutEffect(() => {
+    if (!open) return;
+    unmountingRef.current = false;
+    const menu = menuRef.current;
+    if (!menu || typeof menu.showPopover !== 'function') return;
+    try {
+      menu.showPopover();
+    } catch {
+      /* already open or unsupported */
+    }
+    return () => {
+      unmountingRef.current = true;
+      if (
+        typeof menu.hidePopover === 'function' &&
+        typeof menu.matches === 'function' &&
+        menu.matches(':popover-open')
+      ) {
+        try {
+          menu.hidePopover();
+        } catch {
+          /* already closed or unsupported */
+        }
+      }
+    };
+  }, [open]);
+
   const select = (optionValue: string) => {
     setInternalValue(optionValue);
     onChange?.(optionValue);
     setOpen(false);
+    setFlipUp(false);
     triggerRef.current?.focus();
   };
 
@@ -204,13 +250,31 @@ export function DropDown({
       </button>
       {open && (
         <div
+          ref={menuRef}
           id={listboxId}
+          popover={
+            typeof HTMLElement !== 'undefined' &&
+            'showPopover' in HTMLElement.prototype
+              ? 'auto'
+              : undefined
+          }
+          onToggle={(event) => {
+            if (
+              (event as { newState?: string }).newState === 'closed' &&
+              !unmountingRef.current
+            ) {
+              setOpen(false);
+              setFlipUp(false);
+            }
+          }}
           role="listbox"
           aria-activedescendant={
             activeIndex >= 0 ? `${baseId}-option-${activeIndex}` : undefined
           }
           tabIndex={-1}
-          className={styles.menu}
+          className={[styles.menu, flipUp ? styles.menuUp : null]
+            .filter(Boolean)
+            .join(' ')}
         >
           {options.map((option, index) =>
             option.label === '' ? (

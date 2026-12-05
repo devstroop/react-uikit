@@ -2630,3 +2630,9 @@
 .dx-flex-row-reverse { flex-direction: row-reverse !important; }
 .dx-flex-column { flex-direction: column !important; }
 .dx-flex-column-reverse { flex-direction: column-reverse !important; }
+
+@media (forced-colors: active) {
+  .dx-ripple:before {
+    display: none;
+  }
+}

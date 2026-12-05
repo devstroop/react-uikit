@@ -13,3 +13,11 @@
     linear-gradient(rgb(0 0 0 / 0.1), rgb(0 0 0 / 0.1)),
     linear-gradient(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.06));
 }
+
+@media (forced-colors: active) {
+  .pressed:not(:disabled),
+  .pressed:hover:not(:disabled) {
+    background-image: none;
+    outline: var(--dx-border-width-strong) solid Highlight;
+  }
+}

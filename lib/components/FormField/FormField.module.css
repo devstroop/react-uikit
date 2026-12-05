@@ -212,6 +212,12 @@
   border-color: var(--dx-danger-color);
 }
 
+@supports selector(:user-invalid) {
+  .content:has(> :user-invalid) {
+    border-color: var(--dx-danger-color);
+  }
+}
+
 .invalid .helper {
   color: var(--dx-text-danger-color);
 }

@@ -115,6 +115,10 @@ export function Avatar({
       className={styles.image}
       src={resolvedSrc}
       alt={decorative ? '' : status ? labelled : accessibleName}
+      width={SIZE_PX[size]}
+      height={SIZE_PX[size]}
+      loading="lazy"
+      decoding="async"
       onError={() => setFailedSrc(resolvedSrc ?? null)}
     />
   ) : (

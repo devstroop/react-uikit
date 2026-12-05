@@ -44,3 +44,10 @@
 .rect {
   border-radius: calc(var(--dx-radius) * 2);
 }
+
+@media (forced-colors: active) {
+  .skeleton {
+    animation: none;
+    background-image: none;
+  }
+}
