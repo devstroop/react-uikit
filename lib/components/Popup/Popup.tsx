@@ -87,9 +87,56 @@ function Panel({ state }: { state: PopupState }) {
     boxRef.current?.focus();
   }, []);
 
+  // Progressive enhancement: promote the panel into the top layer via the
+  // native Popover API when available, so it escapes ancestor stacking
+  // contexts and gets light-dismiss for free. Unsupported browsers keep
+  // the existing fixed-position + manual-dismiss behaviour.
+  // Isomorphic: avoid React's SSR warning for layout effects.
+  const useIsoLayoutEffect =
+    typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+  useIsoLayoutEffect(() => {
+    const box = boxRef.current;
+    if (!box || typeof box.showPopover !== 'function') return;
+    try {
+      box.showPopover();
+    } catch {
+      /* already open or unsupported */
+    }
+    return () => {
+      unmountingRef.current = true;
+      // Only hide if still open; the flag above ensures the resulting
+      // toggle/'closed' event does not re-invoke onClose while unmounting.
+      if (
+        typeof box.hidePopover === 'function' &&
+        typeof box.matches === 'function' &&
+        box.matches(':popover-open')
+      ) {
+        try {
+          box.hidePopover();
+        } catch {
+          /* already closed or unsupported */
+        }
+      }
+    };
+  }, []);
+
   return (
     <div
       ref={boxRef}
+      popover={
+        typeof HTMLElement !== 'undefined' &&
+        'showPopover' in HTMLElement.prototype
+          ? 'auto'
+          : undefined
+      }
+      onToggle={(event) => {
+        if (
+          (event as { newState?: string }).newState === 'closed' &&
+          !unmountingRef.current
+        ) {
+          onCloseRef.current();
+        }
+      }}
       role="dialog"
       aria-label={state.ariaLabel ?? 'Popup'}
       tabIndex={-1}
@@ -193,7 +240,7 @@ export function PopupProvider({ children }: { children: ReactNode }) {
   return (
     <PopupContext.Provider value={api}>
       {children}
-      {popup && <Panel key={popup.seq} state={popup} />}
+      {popup && <Panel key={popup.seq} state={popup} onClose={close} />}
     </PopupContext.Provider>
   );
 }

@@ -11,7 +11,12 @@
   height: 4px;
   border-radius: var(--dx-radius-full);
   background-color: var(--dx-border-color);
-  touch-action: none;
+  /* Horizontal slider: allow vertical page scroll while dragging. */
+  touch-action: pan-y;
+}
+
+.dx-slider-vertical .dx-slider-track {
+  touch-action: pan-x;
 }
 
 .dx-slider-range {
@@ -34,7 +39,12 @@
   background-color: var(--dx-primary-color);
   box-shadow: var(--dx-shadow-sm);
   cursor: grab;
-  touch-action: none;
+  /* Horizontal slider: allow vertical page scroll while dragging. */
+  touch-action: pan-y;
+}
+
+.dx-slider-vertical .dx-slider-handle {
+  touch-action: pan-x;
 }
 
 .dx-slider-handle:hover:not(:disabled) {
