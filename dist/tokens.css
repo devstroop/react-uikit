@@ -1,3 +1,4 @@
+@import './themes/default.css';
 /*
  * Design tokens — hand-maintained (generator removed with the monorepo
  * extraction; historically scripts/generate-css.mjs from themes/default/tokens.json).
