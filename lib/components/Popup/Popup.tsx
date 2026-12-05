@@ -3,7 +3,6 @@ import {
   useCallback,
   useContext,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -61,9 +60,12 @@ function resolveLength(value: number | string | undefined): string | undefined {
 function Panel({ state, onClose }: { state: PopupState; onClose: () => void }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
   const unmountingRef = useRef(false);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   // Position below the anchor, flipping above near the bottom edge and
   // clamping horizontally (Radzen openPopup smart-position parity).
@@ -95,10 +97,7 @@ function Panel({ state, onClose }: { state: PopupState; onClose: () => void }) {
   // native Popover API when available, so it escapes ancestor stacking
   // contexts and gets light-dismiss for free. Unsupported browsers keep
   // the existing fixed-position + manual-dismiss behaviour.
-  // Isomorphic: avoid React's SSR warning for layout effects.
-  const useIsoLayoutEffect =
-    typeof window !== 'undefined' ? useLayoutEffect : useEffect;
-  useIsoLayoutEffect(() => {
+  useEffect(() => {
     const box = boxRef.current;
     if (!box || typeof box.showPopover !== 'function') return;
     try {

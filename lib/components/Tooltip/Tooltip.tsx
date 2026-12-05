@@ -89,6 +89,11 @@ export function Tooltip({
   // Resolved placement after viewport-flip handling.
   const [effectivePlacement, setEffectivePlacement] =
     useState<TooltipPlacement>(placement);
+  const [prevPlacement, setPrevPlacement] = useState(placement);
+  if (placement !== prevPlacement) {
+    setPrevPlacement(placement);
+    setEffectivePlacement(placement);
+  }
   // targetSelector mode: the element the floating tooltip is showing for.
   const [activeTarget, setActiveTarget] = useState<Element | null>(null);
 
@@ -113,11 +118,6 @@ export function Tooltip({
   };
 
   useEffect(() => () => clearTimers(), []);
-
-  // Keep the resolved placement in sync with the preferred one.
-  useEffect(() => {
-    setEffectivePlacement(placement);
-  }, [placement]);
 
   // Wrapper mode: flip placement when the preferred side lacks room.
   useEffect(() => {
