@@ -39,3 +39,19 @@
   color: var(--dx-text-muted-color);
   cursor: not-allowed;
 }
+
+.empty {
+  padding: var(--dx-space-2) var(--dx-space-3);
+  color: var(--dx-text-muted-color);
+  font-size: var(--dx-font-size-sm);
+}
+
+.sm {
+  font-size: var(--dx-font-size-xs);
+}
+.md {
+  font-size: var(--dx-font-size-sm);
+}
+.lg {
+  font-size: var(--dx-font-size-md);
+}

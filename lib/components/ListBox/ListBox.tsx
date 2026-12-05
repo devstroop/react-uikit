@@ -5,6 +5,8 @@ import {
   type CSSProperties,
   type KeyboardEvent,
 } from 'react';
+import type { ComponentSize } from '../../sizes';
+import type { ReactNode } from 'react';
 import styles from './ListBox.module.css';
 
 export interface ListBoxOption {
@@ -18,6 +20,11 @@ export interface ListBoxProps {
   value?: string | string[];
   defaultValue?: string | string[];
   multiple?: boolean;
+  disabled?: boolean;
+  size?: ComponentSize;
+  readOnly?: boolean;
+  emptyText?: string;
+  empty?: ReactNode;
   onChange?: (value: string | string[]) => void;
   className?: string;
   style?: CSSProperties;
@@ -30,6 +37,11 @@ export function ListBox({
   value,
   defaultValue,
   multiple = false,
+  disabled = false,
+  size = 'md',
+  readOnly = false,
+  emptyText = 'No options',
+  empty,
   onChange,
   className,
   style,
@@ -54,6 +66,7 @@ export function ListBox({
   const typeaheadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const commit = (values: string[]) => {
+    if (disabled || readOnly) return;
     setInternalValue(values);
     onChange?.(multiple ? values : (values[0] ?? ''));
   };
@@ -63,6 +76,7 @@ export function ListBox({
     .filter((index) => index >= 0);
 
   const toggle = (optionIndex: number) => {
+    if (disabled || readOnly) return;
     const option = options[optionIndex];
     if (!option || option.disabled) return;
     setActiveIndex(optionIndex);
@@ -127,42 +141,65 @@ export function ListBox({
   return (
     <div
       role="listbox"
-      tabIndex={0}
+      tabIndex={disabled ? -1 : 0}
       aria-multiselectable={multiple || undefined}
+      aria-disabled={disabled || undefined}
+      aria-readonly={readOnly || undefined}
+      data-size={size}
       aria-activedescendant={
-        options[activeIndex] ? `${baseId}-option-${activeIndex}` : undefined
+        options.length > 0 &&
+        !disabled &&
+        activeIndex >= 0 &&
+        activeIndex < options.length
+          ? `${baseId}-option-${activeIndex}`
+          : undefined
       }
       style={style}
-      className={[styles.box, className].filter(Boolean).join(' ')}
-      onKeyDown={handleKeyDown}
+      className={[
+        styles.box,
+        styles[size],
+        disabled ? styles.disabled : null,
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      onKeyDown={disabled ? undefined : handleKeyDown}
       {...ariaProps}
     >
-      {options.map((option, index) => {
-        const selected = selectedValues.includes(option.value);
-        const active = index === activeIndex;
-        return (
-          // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- Enter/Space handled by the listbox container's keydown handler
-          <div
-            key={option.value}
-            id={`${baseId}-option-${index}`}
-            role="option"
-            tabIndex={-1}
-            aria-selected={selected}
-            aria-disabled={option.disabled || undefined}
-            className={[
-              styles.option,
-              selected ? styles.selected : null,
-              active ? styles.active : null,
-              option.disabled ? styles.disabled : null,
-            ]
-              .filter(Boolean)
-              .join(' ')}
-            onClick={() => toggle(index)}
-          >
-            {option.label}
-          </div>
-        );
-      })}
+      {options.length === 0 ? (
+        <div className={styles.empty}>{empty ?? emptyText}</div>
+      ) : (
+        options.map((option, index) => {
+          const selected = selectedValues.includes(option.value);
+          const active = index === activeIndex;
+          return (
+            // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- Enter/Space handled by the listbox container's keydown handler
+            <div
+              key={option.value}
+              id={`${baseId}-option-${index}`}
+              role="option"
+              tabIndex={-1}
+              aria-selected={selected}
+              aria-disabled={option.disabled || undefined}
+              className={[
+                styles.option,
+                selected ? styles.selected : null,
+                active ? styles.active : null,
+                option.disabled ? styles.disabled : null,
+              ]
+                .filter(Boolean)
+                .join(' ')}
+              onClick={
+                disabled || readOnly || option.disabled
+                  ? undefined
+                  : () => toggle(index)
+              }
+            >
+              {option.label}
+            </div>
+          );
+        })
+      )}
     </div>
   );
 }
