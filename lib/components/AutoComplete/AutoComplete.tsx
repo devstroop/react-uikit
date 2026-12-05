@@ -1,5 +1,6 @@
 import {
   useId,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -28,6 +29,11 @@ export interface AutoCompleteProps {
   invalid?: boolean;
   disabled?: boolean;
   filter?: (option: AutoCompleteOption, query: string) => boolean;
+  minLength?: number;
+  filterDelay?: number;
+  loadData?: (
+    query: string
+  ) => Promise<readonly AutoCompleteOption[]> | readonly AutoCompleteOption[];
   className?: string;
   name?: string;
   id?: string;
@@ -48,6 +54,9 @@ export function AutoComplete({
   invalid = false,
   disabled = false,
   filter = defaultFilter,
+  minLength = 0,
+  filterDelay = 0,
+  loadData,
   className,
   ...restProps
 }: AutoCompleteProps) {
@@ -59,13 +68,78 @@ export function AutoComplete({
   const [open, setOpen] = useState(false);
   const inputValue = value ?? internalValue;
 
-  const filtered = useMemo(
+  // Keep latest identities in refs so the debounce timer is not reset on
+  // every render when callers pass inline functions/arrays.
+  const optionsRef = useRef(options);
+  const filterRef = useRef(filter);
+  const loadDataRef = useRef(loadData);
+
+  useEffect(() => {
+    optionsRef.current = options;
+    filterRef.current = filter;
+    loadDataRef.current = loadData;
+  });
+
+  const isAsync = !!loadData || filterDelay > 0;
+
+  const optionsSignature = useMemo(
     () =>
-      inputValue.trim() === ''
-        ? [...options]
-        : options.filter((option) => filter(option, inputValue)),
-    [options, inputValue, filter]
+      options
+        .map((o) => `${o.value}\u0000${o.label}\u0000${o.disabled ?? ''}`)
+        .join('\u0001'),
+    [options]
   );
+
+  const [asyncFiltered, setAsyncFiltered] = useState<AutoCompleteOption[]>(
+    () => {
+      const initial = (value ?? defaultValue ?? '').trim();
+      if (initial.length < minLength) return [];
+      if (loadData) return [];
+      if (initial === '') return [...options];
+      return [...options.filter((option) => filter(option, initial))];
+    }
+  );
+
+  const filtered = useMemo(() => {
+    if (isAsync) return asyncFiltered;
+    const query = inputValue.trim();
+    if (query.length < minLength) return [];
+    if (query === '') return [...options];
+    return [...options.filter((option) => filter(option, query))];
+  }, [isAsync, asyncFiltered, inputValue, options, filter, minLength]);
+
+  useEffect(() => {
+    if (!isAsync) return;
+    const query = inputValue.trim();
+    if (query.length < minLength) {
+      setAsyncFiltered([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const opts = optionsRef.current;
+        const f = filterRef.current;
+        const ld = loadDataRef.current;
+        let next: readonly AutoCompleteOption[];
+        if (ld) {
+          next = await ld(query);
+        } else {
+          next =
+            query === ''
+              ? [...opts]
+              : opts.filter((option) => f(option, query));
+        }
+        if (!cancelled) setAsyncFiltered([...next]);
+      } catch {
+        if (!cancelled) setAsyncFiltered([]);
+      }
+    }, filterDelay);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [inputValue, minLength, filterDelay, isAsync, optionsSignature]);
 
   const enabledFilteredIndexes = filtered
     .map((option, index) => (option.disabled ? -1 : index))
