@@ -1431,3 +1431,14 @@ body:not(.dx-default-scrollbars) *::-webkit-scrollbar-corner,
 .dx-scrollbars *::-webkit-scrollbar-corner {
   background-color: transparent;
 }
+
+/* Forced Colors Mode (Windows High Contrast): the browser removes
+   box-shadow/text-shadow/gradients, so restore a visible focus ring
+   using the system highlight color. Keep this at the end so it can
+   override component-level `outline: none` resets in forced mode only. */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: var(--dx-focus-ring-width) solid Highlight !important;
+    outline-offset: var(--dx-focus-ring-offset);
+  }
+}
