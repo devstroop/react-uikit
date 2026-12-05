@@ -71,6 +71,10 @@ export interface DataGridProps<TItem = unknown> {
   virtualHeight?: number;
   editMode?: 'None' | 'Single' | 'EditRow';
   allowRowCreate?: boolean;
+  /** Render an expandable detail row for each data row. */
+  renderRowDetail?: (row: TItem) => ReactNode;
+  expandedRowKeys?: readonly (string | number)[];
+  onExpandedRowKeysChange?: (keys: readonly (string | number)[]) => void;
   onRowUpdate?: (original: TItem, updated: TItem) => void;
   onRowCreate?: (row: TItem) => void;
   onRowDelete?: (row: TItem) => void;
@@ -155,6 +159,9 @@ export function DataGrid<TItem = unknown>({
   ariaLabel,
   className,
   onRowClick,
+  renderRowDetail,
+  expandedRowKeys,
+  onExpandedRowKeysChange,
 }: DataGridProps<TItem>) {
   // Unique pager landmarks per grid: several grids on one page would
   // otherwise share the default "Pagination" nav label (axe
@@ -183,6 +190,9 @@ export function DataGrid<TItem = unknown>({
   const [expandedGroups, setExpandedGroups] = useState<Set<string> | null>(
     null
   );
+  const [internalExpandedRows, setInternalExpandedRows] = useState<
+    Set<string | number>
+  >(new Set());
   const [editKey, setEditKey] = useState<string | null>(null);
   const [editValues, setEditValues] = useState<Record<string, unknown>>({});
   const [scrollTop, setScrollTop] = useState(0);
@@ -322,6 +332,21 @@ export function DataGrid<TItem = unknown>({
     () => groupItems(view.items, groupProps, columns, expanded, columnValue),
     [view.items, groupProps, columns, expanded]
   );
+
+  const showExpandColumn = !!renderRowDetail;
+  const isRowExpanded = (key: string | number) =>
+    expandedRowKeys != null
+      ? expandedRowKeys.includes(key)
+      : internalExpandedRows.has(key);
+  const toggleRowExpansion = (key: string | number) => {
+    const base =
+      expandedRowKeys != null ? expandedRowKeys : internalExpandedRows;
+    const next = new Set(base);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    if (expandedRowKeys != null) onExpandedRowKeysChange?.([...next]);
+    else setInternalExpandedRows(next);
+  };
   const renderColumns = useMemo(
     () =>
       groupProps.length > 0
@@ -553,7 +578,10 @@ export function DataGrid<TItem = unknown>({
     return { start, end, top, bottom };
   }, [virtualize, totalLines, scrollTop, virtualRowHeight, viewportHeight]);
 
-  const bodyColSpan = renderColumns.length + (showCommandColumn ? 1 : 0);
+  const bodyColSpan =
+    renderColumns.length +
+    (showCommandColumn ? 1 : 0) +
+    (showExpandColumn ? 1 : 0);
 
   return (
     <div className={[styles.grid, className].filter(Boolean).join(' ')}>
@@ -806,6 +834,11 @@ export function DataGrid<TItem = unknown>({
                   </th>
                 );
               })}
+              {showExpandColumn && (
+                <th className={styles.header} scope="col">
+                  Expand
+                </th>
+              )}
               {showCommandColumn && (
                 <th className={styles.header} scope="col">
                   Actions
@@ -972,119 +1005,150 @@ export function DataGrid<TItem = unknown>({
                 const selected = (selectedKeys ?? []).includes(key);
                 const editing = editKey != null && editKey === String(key);
                 return (
-                  <tr
-                    key={key}
-                    aria-rowindex={rowSpanIndex}
-                    className={[
-                      onRowClick || selectionMode !== 'None'
-                        ? styles.clickable
-                        : '',
-                      selected ? styles.selected : '',
-                      editing ? styles.editRow : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' ')}
-                    aria-selected={
-                      selectionMode !== 'None' ? selected : undefined
-                    }
-                    onClick={
-                      onRowClick || selectionMode !== 'None'
-                        ? (e) => {
-                            if (isInteractiveTarget(e.target)) return;
-                            handleRowClick(row);
-                            handleSelection(row);
+                  <>
+                    <tr
+                      key={key}
+                      aria-rowindex={rowSpanIndex}
+                      className={[
+                        onRowClick || selectionMode !== 'None'
+                          ? styles.clickable
+                          : '',
+                        selected ? styles.selected : '',
+                        editing ? styles.editRow : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                      aria-selected={
+                        selectionMode !== 'None' ? selected : undefined
+                      }
+                      onClick={
+                        onRowClick || selectionMode !== 'None'
+                          ? (e) => {
+                              if (isInteractiveTarget(e.target)) return;
+                              handleRowClick(row);
+                              handleSelection(row);
+                            }
+                          : undefined
+                      }
+                    >
+                      {renderColumns.map(({ key: colKey, column: c }) => (
+                        <td
+                          key={colKey}
+                          className={cellClass(c)}
+                          style={
+                            c.frozen
+                              ? { left: frozenOffsets[colKey] }
+                              : undefined
                           }
-                        : undefined
-                    }
-                  >
-                    {renderColumns.map(({ key: colKey, column: c }) => (
-                      <td
-                        key={colKey}
-                        className={cellClass(c)}
-                        style={
-                          c.frozen ? { left: frozenOffsets[colKey] } : undefined
-                        }
-                      >
-                        {editing && c.property ? (
-                          <input
-                            className={styles.editInput}
-                            type={
-                              c.type === 'number'
-                                ? 'number'
-                                : c.type === 'boolean'
-                                  ? 'checkbox'
-                                  : 'text'
+                        >
+                          {editing && c.property ? (
+                            <input
+                              className={styles.editInput}
+                              type={
+                                c.type === 'number'
+                                  ? 'number'
+                                  : c.type === 'boolean'
+                                    ? 'checkbox'
+                                    : 'text'
+                              }
+                              checked={
+                                c.type === 'boolean'
+                                  ? Boolean(editValues[c.property])
+                                  : undefined
+                              }
+                              value={
+                                c.type === 'boolean'
+                                  ? undefined
+                                  : String(editValues[c.property] ?? '')
+                              }
+                              onChange={(e) =>
+                                setEditValues((prev) => ({
+                                  ...prev,
+                                  [c.property as string]:
+                                    c.type === 'boolean'
+                                      ? e.target.checked
+                                      : e.target.value,
+                                }))
+                              }
+                              aria-label={`${c.title ?? c.property} (edit)`}
+                            />
+                          ) : (
+                            renderCell(c, row)
+                          )}
+                        </td>
+                      ))}
+                      {showExpandColumn && (
+                        <td className={styles.expandCell}>
+                          <button
+                            type="button"
+                            className={styles.expandToggle}
+                            aria-expanded={isRowExpanded(key)}
+                            aria-label={
+                              isRowExpanded(key) ? 'Collapse row' : 'Expand row'
                             }
-                            checked={
-                              c.type === 'boolean'
-                                ? Boolean(editValues[c.property])
-                                : undefined
-                            }
-                            value={
-                              c.type === 'boolean'
-                                ? undefined
-                                : String(editValues[c.property] ?? '')
-                            }
-                            onChange={(e) =>
-                              setEditValues((prev) => ({
-                                ...prev,
-                                [c.property as string]:
-                                  c.type === 'boolean'
-                                    ? e.target.checked
-                                    : e.target.value,
-                              }))
-                            }
-                            aria-label={`${c.title ?? c.property} (edit)`}
-                          />
-                        ) : (
-                          renderCell(c, row)
-                        )}
-                      </td>
-                    ))}
-                    {showCommandColumn && (
-                      <td className={styles.commandCell}>
-                        {editing ? (
-                          <>
-                            <button
-                              type="button"
-                              className={styles.commandButton}
-                              onClick={() => handleEditSave(row)}
-                            >
-                              Save
-                            </button>
-                            <button
-                              type="button"
-                              className={styles.commandButton}
-                              onClick={handleEditCancel}
-                            >
-                              Cancel
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            {editMode !== 'None' && (
+                            onClick={() => toggleRowExpansion(key)}
+                          >
+                            {isRowExpanded(key) ? '▼' : '▶'}
+                          </button>
+                        </td>
+                      )}
+                      {showCommandColumn && (
+                        <td className={styles.commandCell}>
+                          {editing ? (
+                            <>
                               <button
                                 type="button"
                                 className={styles.commandButton}
-                                onClick={() => handleEditStart(row)}
+                                onClick={() => handleEditSave(row)}
                               >
-                                Edit
+                                Save
                               </button>
-                            )}
-                            {onRowDelete && (
                               <button
                                 type="button"
                                 className={styles.commandButton}
-                                onClick={() => onRowDelete(row)}
+                                onClick={handleEditCancel}
                               >
-                                Delete
+                                Cancel
                               </button>
-                            )}
-                          </>
-                        )}
-                      </td>
-                    )}
-                  </tr>
+                            </>
+                          ) : (
+                            <>
+                              {editMode !== 'None' && (
+                                <button
+                                  type="button"
+                                  className={styles.commandButton}
+                                  onClick={() => handleEditStart(row)}
+                                >
+                                  Edit
+                                </button>
+                              )}
+                              {onRowDelete && (
+                                <button
+                                  type="button"
+                                  className={styles.commandButton}
+                                  onClick={() => onRowDelete(row)}
+                                >
+                                  Delete
+                                </button>
+                              )}
+                            </>
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                    {showExpandColumn &&
+                      isRowExpanded(key) &&
+                      renderRowDetail && (
+                        <tr className={styles.detailRow}>
+                          <td
+                            colSpan={bodyColSpan}
+                            className={styles.detailCell}
+                          >
+                            {renderRowDetail(row)}
+                          </td>
+                        </tr>
+                      )}
+                  </>
                 );
               })}
             {virtualWindow.bottom > 0 && (

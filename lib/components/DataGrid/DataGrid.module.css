@@ -364,3 +364,29 @@
 .footerValue {
   font-variant-numeric: tabular-nums;
 }
+
+.expandCell {
+  width: 2.5rem;
+  text-align: center;
+}
+
+.expandToggle {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-size: var(--dx-font-size-sm);
+  color: var(--dx-text-muted-color);
+}
+
+.expandToggle:focus-visible {
+  outline: var(--dx-focus-ring-width) solid var(--dx-outline-primary-color);
+  outline-offset: var(--dx-focus-ring-offset);
+}
+
+.detailRow {
+  background-color: var(--dx-surface-hover-color);
+}
+
+.detailCell {
+  padding: var(--dx-space-3);
+}
