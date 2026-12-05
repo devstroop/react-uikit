@@ -1,5 +1,6 @@
 import {
   forwardRef,
+  useEffect,
   useId,
   useRef,
   useState,
@@ -18,6 +19,10 @@ export interface SecurityCodeProps {
   onChange?: (value: string) => void;
   invalid?: boolean;
   size?: SecurityCodeSize;
+  /** Input mode: numeric (digits only), text (alphanumeric), password (masked). */
+  type?: 'numeric' | 'text' | 'password';
+  /** Mask the entered value (display as password). Defaults to true when type is 'password'. */
+  masked?: boolean;
   autoFocus?: boolean;
   disabled?: boolean;
   label?: string;
@@ -26,9 +31,13 @@ export interface SecurityCodeProps {
   'aria-label'?: string;
 }
 
-function digitsOf(value: string | undefined): string[] {
-  const cleaned = (value ?? '').replace(/\D/g, '');
-  return cleaned.split('');
+function cleanOf(
+  value: string | undefined,
+  type: 'numeric' | 'text' | 'password'
+): string {
+  const raw = value ?? '';
+  if (type === 'numeric') return raw.replace(/\D/g, '');
+  return raw.replace(/[^A-Za-z0-9]/g, '');
 }
 
 export const SecurityCode = forwardRef<HTMLInputElement, SecurityCodeProps>(
@@ -40,6 +49,8 @@ export const SecurityCode = forwardRef<HTMLInputElement, SecurityCodeProps>(
       onChange,
       invalid = false,
       size = 'md',
+      type = 'numeric',
+      masked,
       autoFocus = false,
       disabled = false,
       label = 'Security code',
@@ -51,8 +62,26 @@ export const SecurityCode = forwardRef<HTMLInputElement, SecurityCodeProps>(
   ) {
     const id = useId();
     const isControlled = value !== undefined;
-    const [text, setText] = useState(digitsOf(defaultValue).join(''));
-    const code = isControlled ? digitsOf(value).join('') : text;
+    const isMasked = masked ?? type === 'password';
+    const [text, setText] = useState(cleanOf(defaultValue, type));
+    const code = isControlled ? cleanOf(value, type) : text;
+
+    const prevTypeRef = useRef(type);
+    const textRef = useRef(text);
+    useEffect(() => {
+      textRef.current = text;
+    });
+    useEffect(() => {
+      if (isControlled) {
+        prevTypeRef.current = type;
+        return;
+      }
+      if (prevTypeRef.current === type) return;
+      prevTypeRef.current = type;
+      const next = cleanOf(textRef.current, type);
+      setText((prev) => cleanOf(prev, type));
+      onChange?.(next);
+    }, [type, isControlled, onChange]);
     const cells = Array.from({ length }, (_, i) => code[i] ?? '');
     const cellRefs = useRef<(HTMLInputElement | null)[]>([]);
     const [liveText, setLiveText] = useState('');
@@ -71,7 +100,11 @@ export const SecurityCode = forwardRef<HTMLInputElement, SecurityCodeProps>(
     };
 
     const handleChange = (index: number, raw: string) => {
-      const digit = raw.replace(/\D/g, '').slice(-1);
+      const cleaned =
+        type === 'numeric'
+          ? raw.replace(/\D/g, '')
+          : raw.replace(/[^A-Za-z0-9]/g, '');
+      const digit = cleaned.slice(-1);
       const next = code.split('');
       if (digit) {
         next[index] = digit;
@@ -159,8 +192,8 @@ export const SecurityCode = forwardRef<HTMLInputElement, SecurityCodeProps>(
                   else ref.current = el;
                 }
               }}
-              type="text"
-              inputMode="numeric"
+              type={isMasked ? 'password' : 'text'}
+              inputMode={type === 'numeric' ? 'numeric' : 'text'}
               maxLength={1}
               autoComplete="one-time-code"
               value={digit}
