@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -57,8 +58,11 @@ function resolveLength(value: number | string | undefined): string | undefined {
   return typeof value === 'number' ? `${value}px` : value;
 }
 
-function Panel({ state }: { state: PopupState }) {
+function Panel({ state, onClose }: { state: PopupState; onClose: () => void }) {
   const boxRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const unmountingRef = useRef(false);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
 
   // Position below the anchor, flipping above near the bottom edge and
