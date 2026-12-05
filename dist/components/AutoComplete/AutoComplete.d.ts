@@ -15,9 +15,12 @@ export interface AutoCompleteProps {
     invalid?: boolean;
     disabled?: boolean;
     filter?: (option: AutoCompleteOption, query: string) => boolean;
+    minLength?: number;
+    filterDelay?: number;
+    loadData?: (query: string) => Promise<readonly AutoCompleteOption[]> | readonly AutoCompleteOption[];
     className?: string;
     name?: string;
     id?: string;
     'aria-label'?: string;
 }
-export declare function AutoComplete({ options, value, defaultValue, onChange, onSelect, placeholder, size, invalid, disabled, filter, className, ...restProps }: AutoCompleteProps): import("react").JSX.Element;
+export declare function AutoComplete({ options, value, defaultValue, onChange, onSelect, placeholder, size, invalid, disabled, filter, minLength, filterDelay, loadData, className, ...restProps }: AutoCompleteProps): import("react").JSX.Element;
