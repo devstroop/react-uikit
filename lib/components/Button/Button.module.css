@@ -585,3 +585,14 @@
 .fullWidth {
   width: 100%;
 }
+
+@media (forced-colors: active) {
+  /* Hover wash is a gradient and disappears in forced colors; fall back
+     to the system highlight so hover stays visible. */
+  .text:hover:not(:disabled),
+  .outlined:hover:not(:disabled),
+  .flat:hover:not(:disabled) {
+    background-color: Highlight;
+    color: HighlightText;
+  }
+}
