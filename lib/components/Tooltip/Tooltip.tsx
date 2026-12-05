@@ -130,7 +130,11 @@ export function Tooltip({
     let resolved = placement;
     if (placement === 'top' && spaceTop < 64 && spaceBottom > spaceTop)
       resolved = 'bottom';
-    else if (placement === 'bottom' && spaceBottom < 64 && spaceTop > spaceBottom)
+    else if (
+      placement === 'bottom' &&
+      spaceBottom < 64 &&
+      spaceTop > spaceBottom
+    )
       resolved = 'top';
     else if (placement === 'left' && spaceLeft < 64 && spaceRight > spaceLeft)
       resolved = 'right';
@@ -303,13 +307,29 @@ export function Tooltip({
     const spaceLeft = elRect.left;
     const spaceRight = window.innerWidth - elRect.right;
     let resolved = placement;
-    if (placement === 'top' && spaceTop < tipRect.height + 8 && spaceBottom > spaceTop)
+    if (
+      placement === 'top' &&
+      spaceTop < tipRect.height + 8 &&
+      spaceBottom > spaceTop
+    )
       resolved = 'bottom';
-    else if (placement === 'bottom' && spaceBottom < tipRect.height + 8 && spaceTop > spaceBottom)
+    else if (
+      placement === 'bottom' &&
+      spaceBottom < tipRect.height + 8 &&
+      spaceTop > spaceBottom
+    )
       resolved = 'top';
-    else if (placement === 'left' && spaceLeft < tipRect.width + 8 && spaceRight > spaceLeft)
+    else if (
+      placement === 'left' &&
+      spaceLeft < tipRect.width + 8 &&
+      spaceRight > spaceLeft
+    )
       resolved = 'right';
-    else if (placement === 'right' && spaceRight < tipRect.width + 8 && spaceLeft > spaceRight)
+    else if (
+      placement === 'right' &&
+      spaceRight < tipRect.width + 8 &&
+      spaceLeft > spaceRight
+    )
       resolved = 'left';
     setEffectivePlacement(resolved);
     Object.assign(tip.style, floatingPosition(elRect, resolved));
