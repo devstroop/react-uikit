@@ -17,23 +17,72 @@ export interface MaskProps extends Omit<
   size?: MaskSize;
   invalid?: boolean;
   mask: string;
+  /** Regex a `*` slot accepts. Defaults to alphanumeric. Only the source is
+   *  used; `g`/`y` flags are stripped to avoid stateful lastIndex. Avoid
+   *  patterns with nested quantifiers to prevent catastrophic backtracking. */
+  characterPattern?: RegExp;
   value?: string;
   defaultValue?: string;
   onChange?: (value: string) => void;
 }
 
-export function formatMasked(value: string, mask: string): string {
-  let digits = value.replace(/\D/g, '');
+const DEFAULT_CHAR_PATTERN = /[A-Za-z0-9]/;
+
+export function formatMasked(
+  value: string,
+  mask: string,
+  characterPattern: RegExp = DEFAULT_CHAR_PATTERN
+): string {
+  const chars = [...value].slice(0, 4096);
+  let vi = 0;
   let out = '';
-  for (const ch of mask) {
-    if (ch === '#') {
-      if (digits.length === 0) break;
-      out += digits[0] ?? '';
-      digits = digits.slice(1);
-    } else if (digits.length > 0) {
-      out += ch;
+  // Guard against ReDoS-prone patterns (quantified groups followed by a
+  // quantifier) by falling back to the default alphanumeric pattern.
+  const dangerous = /\([^)]*[*+?{][^)]*\)\s*[*+{]/.test(
+    characterPattern.source
+  );
+  const safePattern = dangerous ? DEFAULT_CHAR_PATTERN : characterPattern;
+  const pattern = new RegExp(
+    safePattern.source,
+    safePattern.flags.replace(/[gy]/g, '')
+  );
+  for (let i = 0; i < mask.length; i++) {
+    const m = mask[i] ?? '';
+    if (m === '#') {
+      while (vi < chars.length && !/\d/.test(chars[vi] ?? '')) vi++;
+      if (vi >= chars.length) break;
+      out += chars[vi++] ?? '';
+    } else if (m === '*') {
+      while (vi < chars.length && !pattern.test(chars[vi] ?? '')) vi++;
+      if (vi >= chars.length) break;
+      out += chars[vi++] ?? '';
     } else {
-      break;
+      const hasSlotAfter = /[#*]/.test(mask.slice(i + 1));
+      if (hasSlotAfter) {
+        // Only emit the separator when a fillable character for an upcoming
+        // slot actually remains in the input.
+        let fillable = false;
+        const upcoming = mask.slice(i + 1);
+        if (/#/.test(upcoming)) {
+          for (let j = vi; j < chars.length; j++) {
+            if (/\d/.test(chars[j] ?? '')) {
+              fillable = true;
+              break;
+            }
+          }
+        }
+        if (!fillable && /\*/.test(upcoming)) {
+          for (let j = vi; j < chars.length; j++) {
+            if (pattern.test(chars[j] ?? '')) {
+              fillable = true;
+              break;
+            }
+          }
+        }
+        if (fillable) out += m;
+      } else if (vi > 0) {
+        out += m;
+      }
     }
   }
   return out;
@@ -44,6 +93,7 @@ export const Mask = forwardRef<HTMLInputElement, MaskProps>(function Mask(
     size = 'md',
     invalid = false,
     mask,
+    characterPattern,
     value,
     defaultValue = '',
     onChange,
@@ -56,9 +106,10 @@ export const Mask = forwardRef<HTMLInputElement, MaskProps>(function Mask(
   const [text, setText] = useState(defaultValue ?? '');
   const isControlled = value !== undefined;
   const displayed = isControlled ? (value ?? '') : text;
+  const pattern = characterPattern ?? DEFAULT_CHAR_PATTERN;
 
   const commit = (raw: string) => {
-    const next = formatMasked(raw, mask);
+    const next = formatMasked(raw, mask, pattern);
     if (!isControlled) setText(next);
     onChange?.(next);
     return next;
