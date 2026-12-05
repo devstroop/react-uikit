@@ -7,3 +7,5 @@ coverage/
 # (Utilities.test.tsx); prettier would explode it 3x with zero gain.
 lib/utilities.css
 lib/styles/themes/
+
+.agents/
